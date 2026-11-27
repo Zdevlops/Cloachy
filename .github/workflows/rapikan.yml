@@ -16,38 +16,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Rapikan Struktur Folder & Bersihkan File Sampah
+      - name: Susun Struktur Proyek Secara Aman
         run: |
-          NESTED_APP=$(find . -mindepth 2 -maxdepth 3 -type d -name "app" | head -n 1)
-          if [ -n "$NESTED_APP" ]; then
-            PARENT_DIR=$(dirname "$NESTED_APP")
-            if [ "$PARENT_DIR" != "." ]; then
-              cp -rn "$PARENT_DIR"/. .
-              rm -rf "$PARENT_DIR"
+          # Hanya jalan jika folder 'app' tidak ada di root, tapi ada di dalam 1 subfolder
+          if [ ! -d "app" ]; then
+            NESTED_APP=$(find . -mindepth 2 -maxdepth 2 -type d -name "app" | head -n 1)
+            if [ -n "$NESTED_APP" ]; then
+              PARENT_DIR=$(dirname "$NESTED_APP")
+              shopt -s dotglob
+              mv "$PARENT_DIR"/* . 2>/dev/null || true
+              rmdir "$PARENT_DIR" 2>/dev/null || true
             fi
           fi
 
-          find . -maxdepth 3 -type f \( \
+          # Hapus hanya file sampah OS & arsip zip sisa
+          find . -maxdepth 2 -type f \( \
             -name "*.zip" -o \
             -name ".DS_Store" -o \
             -name "Thumbs.db" -o \
             -name "*.tmp" -o \
-            -name "*.bak" -o \
-            -name "*.log" \
+            -name "*.bak" \
           \) -delete
 
-          find . -type f \( \
-            -name "*.kt" -o \
-            -name "*.kts" -o \
-            -name "*.xml" -o \
-            -name "*.md" -o \
-            -name "*.json" -o \
-            -name "*.properties" -o \
-            -name "*.yml" -o \
-            -name "*.yaml" \
-          \) -exec sed -i 's/[[:space:]]*$//' {} +
-
-          find . -type f \( \
+          # Normalisasi line ending CRLF -> LF tanpa menghapus isi file
+          find . -path ./.git -prune -o -type f \( \
             -name "*.kt" -o \
             -name "*.kts" -o \
             -name "*.xml" -o \
@@ -64,8 +56,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --staged --quiet; then
-            git commit -m "chore: rapikan struktur & kebersihan repo cloachy"
+            git commit -m "chore: rapikan struktur & line ending repo cloachy"
             git push
           else
-            echo "Repo sudah rapi."
+            echo "Repo sudah rapi, tidak ada perubahan."
           fi
